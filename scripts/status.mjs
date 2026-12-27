@@ -366,8 +366,14 @@ function rebuild() {
 let pollId = null;
 
 export function registerStatusHooks() {
-  Hooks.on("updateActor", actor => checkActor(actor));
-  Hooks.on("updateToken", doc => { if (doc.object) setTimeout(() => check(doc.object), 0); });
+  Hooks.on("updateActor", (actor, changes) => {
+    if (foundry.utils.hasProperty(changes, "system.ailments")) checkActor(actor);
+  });
+  Hooks.on("updateToken", (doc, changes) => {
+    if (!doc.object) return;
+    if (!("delta" in changes || "actorData" in changes || "hidden" in changes || "actorId" in changes || "actorLink" in changes)) return;
+    setTimeout(() => check(doc.object), 0);
+  });
   Hooks.on("createToken", doc => setTimeout(() => doc.object && check(doc.object, { animate: false }), 50));
   Hooks.on("deleteToken", doc => { AURAS.get(doc.id)?.destroy(); KNOWN.delete(doc.id); });
   Hooks.on("canvasReady", () => rebuild());
@@ -375,9 +381,9 @@ export function registerStatusHooks() {
   Hooks.once("ready", () => {
     if (canvas.ready) rebuild();
     pollId = setInterval(() => {
-      if (!canvas.ready) return;
+      if (!canvas.ready || document.hidden) return;
       for (const t of canvas.tokens.placeables) check(t);
-    }, 1000);
+    }, 10000);
   });
 }
 
